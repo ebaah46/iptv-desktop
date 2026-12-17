@@ -14,6 +14,7 @@ pub struct ChannelItem {
     logo: Option<Arc<Logo>>,
     has_logo: bool,
     is_favorite: bool,
+    has_guide: bool,
 }
 
 impl ChannelItem {
@@ -29,6 +30,7 @@ impl ChannelItem {
         channels: impl IntoIterator<Item = Arc<Channel>>,
         logos: &[Arc<Logo>],
         favorite_ids: &HashSet<&str>,
+        has_guide: impl Fn(&str) -> bool,
     ) -> Vec<Self> {
         let mut logo_by_channel: HashMap<&str, &Arc<Logo>> = HashMap::with_capacity(logos.len());
         for logo in logos {
@@ -44,9 +46,10 @@ impl ChannelItem {
         for channel in channels {
             let logo = logo_by_channel.get(channel.id.as_str()).copied().cloned();
             let is_favorite = favorite_ids.contains(channel.id.as_str());
+            let has_guide = has_guide(channel.id.as_str());
             let item = match logo {
-                Some(logo) => Self::from_parts(channel, Some(logo), is_favorite),
-                None => Self::from_parts(channel, None, is_favorite),
+                Some(logo) => Self::from_parts(channel, Some(logo), is_favorite, has_guide),
+                None => Self::from_parts(channel, None, is_favorite, has_guide),
             };
             items.push(item);
         }
@@ -69,7 +72,12 @@ impl ChannelItem {
         self.is_favorite = is_favorite;
     }
 
-    fn from_parts(channel: Arc<Channel>, logo: Option<Arc<Logo>>, is_favorite: bool) -> Self {
+    fn from_parts(
+        channel: Arc<Channel>,
+        logo: Option<Arc<Logo>>,
+        is_favorite: bool,
+        has_guide: bool,
+    ) -> Self {
         let has_logo = logo.as_ref().is_some_and(|logo| !logo.url.is_empty());
 
         Self {
@@ -77,6 +85,7 @@ impl ChannelItem {
             logo,
             has_logo,
             is_favorite,
+            has_guide,
         }
     }
 }
@@ -98,7 +107,7 @@ impl QModelItem for ChannelItem {
     type T11 = u32; // logo_height
     type T12 = bool; // has_logo (cached)
     type T13 = bool; // is_favorite (cached)
-    type T14 = ();
+    type T14 = bool; // has_guide (cached)
 
     // 2. Zero-allocation getters: return references straight into the Arc<Channel> / Arc<Logo>
     fn get0(&self) -> Option<&Self::T0> {
@@ -147,7 +156,7 @@ impl QModelItem for ChannelItem {
     }
 
     fn get14(&self) -> Option<&Self::T14> {
-        None
+        Some(&self.has_guide)
     }
 
     // The role id MUST match the `getN` slot index: `QModelItem::get_role`
@@ -168,6 +177,7 @@ impl QModelItem for ChannelItem {
         map.insert(11, "logoHeight".to_string());
         map.insert(12, "hasLogo".to_string());
         map.insert(13, "isFavorite".to_string());
+        map.insert(14, "hasGuide".to_string());
         map
     }
 }
@@ -195,10 +205,26 @@ mod tests {
     fn from_channels_marks_favorites() {
         let favorites: HashSet<&str> = ["b"].into_iter().collect();
 
-        let items = ChannelItem::from_channels(vec![channel("a"), channel("b")], &[], &favorites);
+        let items =
+            ChannelItem::from_channels(vec![channel("a"), channel("b")], &[], &favorites, |_| {
+                false
+            });
 
         assert_eq!(items.len(), 2);
         assert!(!items[0].is_favorite());
         assert!(items[1].is_favorite());
+    }
+
+    #[test]
+    fn from_channels_marks_guide_availability() {
+        let items = ChannelItem::from_channels(
+            vec![channel("a"), channel("b")],
+            &[],
+            &HashSet::new(),
+            |id| id == "b",
+        );
+
+        assert!(!items[0].has_guide);
+        assert!(items[1].has_guide);
     }
 }

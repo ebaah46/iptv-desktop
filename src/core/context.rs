@@ -2,7 +2,7 @@ use std::sync::{Arc, OnceLock};
 
 use libcore::{
     facade::{CoreFacade, IptvFacade},
-    services::{CatalogService, FavoritesService, LoadOutcome, PlaybackController},
+    services::{CatalogService, FavoritesService, GuideService, LoadOutcome, PlaybackController},
 };
 use tokio::runtime::{Handle, Runtime};
 
@@ -23,6 +23,19 @@ impl AppContext {
     // ── Core services ────────────────────────────────────────────
     pub fn catalog(&self) -> Arc<dyn CatalogService> {
         self.facade.get_catalog_service()
+    }
+
+    /// Program guide service handle.
+    pub fn guide(&self) -> Arc<dyn GuideService> {
+        self.facade.get_guide_service()
+    }
+
+    /// Whether the channel has at least one guide source.
+    pub fn has_guide(&self, channel_id: &str) -> bool {
+        self.guide()
+            .get_guides_by_channel(channel_id)
+            .iter()
+            .any(|guide| !guide.sources.is_empty())
     }
 
     /// Favorites service handle.

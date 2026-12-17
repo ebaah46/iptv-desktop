@@ -1,6 +1,7 @@
 mod catalog;
 mod config;
 mod core;
+mod guide;
 mod player;
 mod utils;
 
@@ -8,7 +9,7 @@ use config::AppConfig;
 
 use libcore::facade::IptvFacade;
 use libcore::services::{
-    IpTvPlaybackController, IptvFavoritesService, IptvStreamResolver,
+    IpTvPlaybackController, IptvFavoritesService, IptvGuideService, IptvStreamResolver,
     catalog_repository::IptvCatalogRepository, catalog_service::IptvCatalogService,
 };
 use libcore_api::IptvRestClient;
@@ -55,8 +56,9 @@ fn main() -> Res<()> {
     let client = Arc::new(IptvRestClient::new(config.api.base_url.clone()));
     let store = Arc::new(FileStore::new(cache_path, config.cache.ttl_days));
     let cache = Arc::new(IptvCacheStore::new(store));
-    let repository = Arc::new(IptvCatalogRepository::new(client, cache));
+    let repository = Arc::new(IptvCatalogRepository::new(client.clone(), cache));
     let catalog_service = Arc::new(IptvCatalogService::new(repository.clone()));
+    let guide_service = Arc::new(IptvGuideService::new(repository.clone(), client));
     let favorites_store = Arc::new(RedbFavoritesStore::new(favorites_path)?);
     let favorites_service = Arc::new(IptvFavoritesService::new(
         favorites_store,
@@ -73,6 +75,7 @@ fn main() -> Res<()> {
         qml_player.borrow_mut().set_listener(playback.clone());
         Arc::new(IptvFacade::new(
             catalog_service,
+            guide_service,
             favorites_service,
             playback,
         ))

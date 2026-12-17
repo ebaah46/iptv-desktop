@@ -180,10 +180,14 @@ pub mod channel_list {
                 });
             }
             let logos = catalog.get_logos();
+            let app_context = context::get();
 
             // Build the full filtered list once (cheap Arc clones), but only
             // expose the first page to the view.
-            self.all_items = ChannelItem::from_channels(channels, &logos, &favorite_set);
+            self.all_items =
+                ChannelItem::from_channels(channels, &logos, &favorite_set, |channel_id| {
+                    app_context.has_guide(channel_id)
+                });
             self.pending = self.all_items.iter().take(PAGE_SIZE).cloned().collect();
             self.reset();
             self.channel_count_changed();
