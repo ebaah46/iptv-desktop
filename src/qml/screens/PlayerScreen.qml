@@ -17,10 +17,12 @@ Item {
     id: root
 
     property var player: null
+    property var guide: null
     property string channelId: ""
     property string channelName: ""
 
     signal backRequested
+    signal guideRequested
 
     // ── Playback state ───────────────────────────────────────────────
     property bool isPlaying: false
@@ -42,7 +44,7 @@ Item {
     // start-up timeout distinguish "never started" from "user paused".
     property bool hasStarted: false
 
-    // Mirrors AUTO_HIDE_TICKS (6) 
+    // Mirrors AUTO_HIDE_TICKS (6)
     readonly property int autoHideMs: 3000
     readonly property int skipSecs: 10
     // How long to wait for playback to start before surfacing a silent failure.
@@ -77,11 +79,27 @@ Item {
         }
     }
 
+    // Keep the current-programme marker and progress bar fresh while the
+    // player stays open, without re-fetching the guide.
+    Timer {
+        interval: 30000
+        repeat: true
+        running: root.guide !== null && root.guide.hasGuide
+        onTriggered: root.guide.tick()
+    }
+
     function revealControls() {
         root.controlsVisible = true;
         if (root.isPlaying)
             autoHideTimer.restart();
     }
+
+    function loadGuide() {
+        if (root.guide && root.channelId !== "")
+            root.guide.ensureLoaded(root.channelId);
+    }
+
+    onChannelIdChanged: loadGuide()
 
     function formatTime(secs) {
         const total = Math.max(0, Math.floor(secs));
@@ -140,6 +158,7 @@ Item {
         // loading a stale source before the core resolves this channel.
         if (root.player)
             root.player.clearSource();
+        root.loadGuide();
         root.startPlayback();
     }
 
@@ -277,14 +296,187 @@ Item {
                 }
             }
 
-            // ── Channel name ─────────────────────────────────────────
-            Text {
+            // ── Channel name + guide action ──────────────────────────
+            RowLayout {
                 Layout.fillWidth: true
-                text: qsTr("Now Playing: %1").arg(root.channelName)
-                color: Theme.textPrimary
-                font.pixelSize: Theme.fontSizeXl
-                font.weight: Font.Bold
-                elide: Text.ElideRight
+                spacing: Theme.spacingMd
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Now Playing: %1").arg(root.channelName)
+                    color: Theme.textPrimary
+                    font.pixelSize: Theme.fontSizeXl
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
+
+                Rectangle {
+                    id: guideButton
+                    Layout.preferredWidth: guideButtonLabel.implicitWidth + 2 * Theme.spacingLg
+                    Layout.preferredHeight: guideButtonLabel.implicitHeight + 2 * Theme.spacingSm
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: Theme.radiusSm
+                    color: guideMouse.containsMouse ? Theme.surfaceHover : Theme.surface
+                    border.width: 1
+                    border.color: Theme.borderColor
+
+                    Text {
+                        id: guideButtonLabel
+                        anchors.centerIn: parent
+                        text: qsTr("Guide")
+                        color: Theme.textPrimary
+                        font.pixelSize: Theme.fontSizeMd
+                    }
+
+                    MouseArea {
+                        id: guideMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.guideRequested()
+                    }
+                }
+            }
+
+            // ── Programme guide summary ──────────────────────────────
+            Rectangle {
+                Layout.fillWidth: true
+                visible: root.guide !== null
+                implicitHeight: guideColumn.implicitHeight + 2 * Theme.spacingMd
+                color: Theme.surface
+                radius: Theme.radiusMd
+                border.width: 1
+                border.color: Theme.borderColor
+
+                ColumnLayout {
+                    id: guideColumn
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: Theme.spacingLg
+                    anchors.rightMargin: Theme.spacingLg
+                    spacing: Theme.spacingSm
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacingSm
+                        visible: root.guide !== null && root.guide.currentTitle !== ""
+
+                        Text {
+                            text: qsTr("Now:")
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontSizeMd
+                            font.weight: Font.DemiBold
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.guide ? root.guide.currentTitle : ""
+                            color: Theme.textPrimary
+                            font.pixelSize: Theme.fontSizeMd
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.guide !== null && root.guide.currentDescription !== ""
+                        text: root.guide ? root.guide.currentDescription : ""
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.fontSizeSm
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 4
+                        radius: 2
+                        color: Theme.progressBg
+                        visible: root.guide !== null && root.guide.currentTitle !== ""
+
+                        Rectangle {
+                            width: parent.width * Math.max(0, Math.min(1, root.guide ? root.guide.currentProgress : 0))
+                            height: parent.height
+                            radius: 2
+                            color: Theme.progressFill
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacingSm
+                        visible: root.guide !== null && root.guide.nextTitle !== ""
+
+                        Text {
+                            text: qsTr("Next:")
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontSizeMd
+                            font.weight: Font.DemiBold
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.guide ? root.guide.nextTitle : ""
+                            color: Theme.textPrimary
+                            font.pixelSize: Theme.fontSizeMd
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            text: root.guide ? root.guide.nextStartLabel : ""
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontSizeSm
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.guide !== null && root.guide.loading
+                        text: qsTr("Loading guide…")
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.fontSizeSm
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.guide !== null && !root.guide.loading
+                                 && !root.guide.hasGuide && root.guide.error === ""
+                        text: qsTr("No guide available for this channel.")
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.fontSizeSm
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.guide !== null && !root.guide.loading
+                                 && root.guide.hasGuide && root.guide.programCount > 0
+                                 && root.guide.currentTitle === "" && root.guide.nextTitle === ""
+                        text: qsTr("No current or upcoming programme.")
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.fontSizeSm
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.guide !== null && !root.guide.loading
+                                 && root.guide.hasGuide && root.guide.programCount === 0
+                        text: qsTr("No programmes listed for this channel.")
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.fontSizeSm
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.guide !== null && root.guide.error !== ""
+                        text: root.guide ? root.guide.error : ""
+                        color: Theme.accent
+                        font.pixelSize: Theme.fontSizeSm
+                        wrapMode: Text.WordWrap
+                    }
+                }
             }
 
             // ── Video area ───────────────────────────────────────────

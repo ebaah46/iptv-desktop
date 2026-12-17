@@ -16,8 +16,8 @@ ApplicationWindow {
     required property var appState
     required property var player
 
-    // 1 = Home, 2 = Countries, 3 = Country channels, 4 = Player.
-    // Index 0 is loading.
+    // 1 = Home, 2 = Countries, 3 = Country channels, 4 = Player,
+    // 5 = Channel guide. Index 0 is loading.
     property int page: 1
     readonly property int currentPage: root.appState.ready ? root.page : 0
 
@@ -30,14 +30,22 @@ ApplicationWindow {
     property string selectedChannelId: ""
     property string selectedChannelName: ""
     property int playerReturnPage: 1
+    property int guideReturnPage: 4
 
     ChannelList {
         id: channelList
+        onFavoritesChanged: countryChannelList.refreshFavorites()
     }
 
     // Separate model so the country page does not clobber the home filters.
     ChannelList {
         id: countryChannelList
+        onFavoritesChanged: channelList.refreshFavorites()
+    }
+
+    // Shared programme guide for the player summary and channel guide page.
+    ProgramList {
+        id: channelGuide
     }
 
     StackLayout {
@@ -58,6 +66,7 @@ ApplicationWindow {
                     if (index === 3)
                         root.page = 2;
                 }
+
                 onChannelClicked: (channelId, channelName) => {
                     root.player.clearSource();
                     root.selectedChannelId = channelId;
@@ -104,12 +113,29 @@ ApplicationWindow {
         }
 
         Loader {
-            active: root.page === 4
+            // Keep the player alive while the guide page is open on top of it,
+            // so navigating to the guide does not stop playback.
+            active: root.page === 4 || (root.page === 5 && root.guideReturnPage === 4)
             sourceComponent: PlayerScreen {
                 player: root.player
+                guide: channelGuide
                 channelId: root.selectedChannelId
                 channelName: root.selectedChannelName
                 onBackRequested: root.page = root.playerReturnPage
+                onGuideRequested: {
+                    root.guideReturnPage = 4;
+                    root.page = 5;
+                }
+            }
+        }
+
+        Loader {
+            active: root.page === 5
+            sourceComponent: ChannelGuideScreen {
+                guide: channelGuide
+                channelId: root.selectedChannelId
+                channelName: root.selectedChannelName
+                onBackRequested: root.page = root.guideReturnPage
             }
         }
     }

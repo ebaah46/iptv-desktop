@@ -2,13 +2,13 @@ use std::sync::{Arc, OnceLock};
 
 use libcore::{
     facade::{CoreFacade, IptvFacade},
-    services::{CatalogService, PlaybackController},
+    services::{CatalogService, FavoritesService, GuideService, LoadOutcome, PlaybackController},
 };
 use tokio::runtime::{Handle, Runtime};
 
 /// Application-wide services, initialised once before QML loads.
-/// Also provides access to tokio runtime and the application wide 
-/// access to the core library entrypoint. Note that the application 
+/// Also provides access to tokio runtime and the application wide
+/// access to the core library entrypoint. Note that the application
 /// context is a singleton
 pub struct AppContext {
     facade: Arc<IptvFacade>,
@@ -22,11 +22,29 @@ impl AppContext {
 
     // ── Core services ────────────────────────────────────────────
     pub fn catalog(&self) -> Arc<dyn CatalogService> {
-        self.facade.catalog_service.clone()
+        self.facade.get_catalog_service()
+    }
+
+    /// Program guide service handle.
+    pub fn guide(&self) -> Arc<dyn GuideService> {
+        self.facade.get_guide_service()
+    }
+
+    /// Whether the channel has at least one guide source.
+    pub fn has_guide(&self, channel_id: &str) -> bool {
+        self.guide()
+            .get_guides_by_channel(channel_id)
+            .iter()
+            .any(|guide| !guide.sources.is_empty())
+    }
+
+    /// Favorites service handle.
+    pub fn favorites(&self) -> Arc<dyn FavoritesService> {
+        self.facade.get_favorites_service()
     }
 
     pub fn playback(&self) -> Arc<dyn PlaybackController> {
-        self.facade.playback_controller.clone()
+        self.facade.get_playback_controller()
     }
 
     // ── Async helpers ────────────────────────────────────────────
@@ -52,8 +70,18 @@ impl AppContext {
         self.runtime.handle().clone()
     }
 
-    pub fn refresh(&self) {
-        self.facade.refresh();
+    /// Load the catalog, preferring a fresh cache and falling back to the
+    /// network when the cache is missing or stale.
+    pub fn load(&self) -> anyhow::Result<LoadOutcome> {
+        self.facade.get_catalog_service().load()
+    }
+
+    /// Force a catalog refresh from the network.
+    ///
+    /// Kept for a future manual refresh action; startup uses [`Self::load`].
+    #[allow(dead_code)]
+    pub fn refresh(&self) -> anyhow::Result<()> {
+        self.facade.get_catalog_service().refresh()
     }
 }
 

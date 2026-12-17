@@ -11,7 +11,7 @@ Rectangle {
     property string activeTab: "Home"
     property string searchQuery: ""
     /// Default navigation tabs shown in the top bar.
-    property var tabs: ["Home", "Guide", "Movies", "Series", "Recordings"]
+    property var tabs: ["Home", "Movies", "Series", "Recordings"]
 
     signal tabSelected(string tab)
     signal searchChanged(string query)
