@@ -11,6 +11,7 @@ Rectangle {
     property string channelName: ""
     property string logoSource: ""
     property bool favorite: false
+    property bool guideAvailable: false
 
     signal clicked(string channelId, string channelName)
     signal favoriteToggled(string channelId)
@@ -96,6 +97,26 @@ Rectangle {
                 font.pixelSize: Theme.fontSizeLg
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
+            }
+
+            Rectangle {
+                visible: root.guideAvailable
+                Layout.preferredWidth: guideBadgeLabel.implicitWidth + 8
+                Layout.preferredHeight: guideBadgeLabel.implicitHeight + 4
+                Layout.alignment: Qt.AlignVCenter
+                radius: Theme.radiusSm
+                color: Theme.surface
+                border.width: 1
+                border.color: Theme.borderColor
+
+                Text {
+                    id: guideBadgeLabel
+                    anchors.centerIn: parent
+                    text: qsTr("Guide")
+                    color: Theme.accent
+                    font.pixelSize: Theme.fontSizeSm
+                    font.weight: Font.DemiBold
+                }
             }
 
             Item {

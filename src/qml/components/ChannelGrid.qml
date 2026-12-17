@@ -24,11 +24,13 @@ Grid {
             // variant for this role, which QML surfaces as `undefined`.
             required property var logoUrl
             required property bool isFavorite
+            required property bool hasGuide
 
             channelId: id
             channelName: name
             logoSource: logoUrl ?? ""
             favorite: isFavorite
+            guideAvailable: hasGuide
             onClicked: (channelId, channelName) => root.channelClicked(channelId, channelName)
             onFavoriteToggled: channelId => root.favoriteToggled(channelId)
         }
