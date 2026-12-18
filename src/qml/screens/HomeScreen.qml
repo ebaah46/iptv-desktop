@@ -31,8 +31,6 @@ Item {
     readonly property bool hasMore: channels && channels.hasMore !== undefined ? channels.hasMore : false
 
     // ── Status bar ───────────────────────────────────────────────────
-    property bool hasContent: false
-    property string nowPlaying: "Nothing playing"
     property string appVersion: "v0.1.0"
     property string coreVersion: "v0.1.0"
     property string streamQuality: "HD"
@@ -249,8 +247,6 @@ Item {
 
             StatusBar {
                 Layout.fillWidth: true
-                hasContent: root.hasContent
-                nowPlaying: root.nowPlaying
                 appVersion: root.appVersion
                 coreVersion: root.coreVersion
                 channelCount: root.channelCount
