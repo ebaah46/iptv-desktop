@@ -1,10 +1,14 @@
 use serde::Deserialize;
 
-/// File name used for the favorites database inside the data directory.
+/// File name used for the shared persistence database inside the data directory.
 ///
-/// Favorites are user data, so they live in their own database rather than
-/// sharing the disposable catalog cache file.
-const FAVORITES_DB_FILE: &str = "favorites.redb";
+/// Favorites, recents, and future user data live as separate tables in this
+/// single redb database rather than sharing the disposable catalog cache file.
+const PERSISTENCE_DB_FILE: &str = "persistence.redb";
+
+/// Legacy favorites-only database file name, migrated into the shared
+/// persistence database on startup when present.
+const LEGACY_FAVORITES_DB_FILE: &str = "favorites.redb";
 
 /// Top-level application configuration.
 #[derive(Debug, Deserialize)]
@@ -85,10 +89,40 @@ impl AppConfig {
         self.data_path().map(|p| p.join(&self.cache.db_file))
     }
 
-    /// Returns the full path to the favorites database file,
-    /// joining the runtime data directory with [`FAVORITES_DB_FILE`].
-    pub fn favorites_db_path(&self) -> Option<std::path::PathBuf> {
-        self.data_path().map(|p| p.join(FAVORITES_DB_FILE))
+    /// Returns the full path to the shared persistence database file,
+    /// joining the runtime data directory with [`PERSISTENCE_DB_FILE`].
+    pub fn persistence_db_path(&self) -> Option<std::path::PathBuf> {
+        self.data_path().map(|p| p.join(PERSISTENCE_DB_FILE))
+    }
+
+    /// Returns the path of the legacy favorites-only database, if any.
+    pub fn legacy_favorites_db_path(&self) -> Option<std::path::PathBuf> {
+        self.data_path().map(|p| p.join(LEGACY_FAVORITES_DB_FILE))
+    }
+
+    /// Migrates the legacy favorites database into the shared persistence
+    /// database path when the latter does not exist yet.
+    ///
+    /// The favorites table and snapshot format are unchanged, so renaming the
+    /// file preserves existing favorites while adding room for the recents
+    /// table.
+    pub fn migrate_legacy_favorites_db(&self) {
+        let (Some(legacy), Some(target)) =
+            (self.legacy_favorites_db_path(), self.persistence_db_path())
+        else {
+            return;
+        };
+        if target.exists() || !legacy.exists() {
+            return;
+        }
+        match std::fs::rename(&legacy, &target) {
+            Ok(()) => log::info!("Migrated favorites database to {:?}", target),
+            Err(error) => log::warn!(
+                "Failed to migrate favorites database from {:?} to {:?}: {error}",
+                legacy,
+                target
+            ),
+        }
     }
 }
 

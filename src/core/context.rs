@@ -2,7 +2,10 @@ use std::sync::{Arc, OnceLock};
 
 use libcore::{
     facade::{CoreFacade, IptvFacade},
-    services::{CatalogService, FavoritesService, GuideService, LoadOutcome, PlaybackController},
+    services::{
+        CatalogService, FavoritesService, GuideService, LoadOutcome, PlaybackController,
+        RecentsService,
+    },
 };
 use tokio::runtime::{Handle, Runtime};
 
@@ -41,6 +44,11 @@ impl AppContext {
     /// Favorites service handle.
     pub fn favorites(&self) -> Arc<dyn FavoritesService> {
         self.facade.get_favorites_service()
+    }
+
+    /// Recents service handle.
+    pub fn recents(&self) -> Arc<dyn RecentsService> {
+        self.facade.get_recents_service()
     }
 
     pub fn playback(&self) -> Arc<dyn PlaybackController> {

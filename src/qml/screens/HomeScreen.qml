@@ -17,7 +17,10 @@ Item {
     property string activeCategoryId: ""
     property string activeCategoryName: "All"
     property string searchQuery: ""
-    property bool favoritesOnly: false
+    // "all", "favorites", or "recent".
+    property string listMode: "all"
+    readonly property bool favoritesOnly: root.listMode === "favorites"
+    readonly property bool recentOnly: root.listMode === "recent"
 
     // ── Chrome state ─────────────────────────────────────────────────
     property string activeTab: "Home"
@@ -28,6 +31,7 @@ Item {
     readonly property int visibleCount: channels && channels.loadedCount !== undefined ? channels.loadedCount : 0
     readonly property int totalCount: channels && channels.channelCount !== undefined ? channels.channelCount : 0
     readonly property int favoriteCount: channels && channels.favoriteCount !== undefined ? channels.favoriteCount : 0
+    readonly property int recentCount: channels && channels.recentCount !== undefined ? channels.recentCount : 0
     readonly property bool hasMore: channels && channels.hasMore !== undefined ? channels.hasMore : false
 
     // ── Status bar ───────────────────────────────────────────────────
@@ -48,10 +52,10 @@ Item {
 
     function applyFilters() {
         if (channels && typeof channels.applyFilters === "function")
-            channels.applyFilters(searchQuery, activeCategoryId, "", "", favoritesOnly);
+            channels.applyFilters(searchQuery, activeCategoryId, "", "", listMode);
     }
 
-    onFavoritesOnlyChanged: applyFilters()
+    onListModeChanged: applyFilters()
 
     function loadMore() {
         if (channels && typeof channels.loadMore === "function")
@@ -96,14 +100,15 @@ Item {
                 Sidebar {
                     Layout.fillHeight: true
                     activeIndex: root.activeSidebarIndex
-                    favoriteCount: root.channels && root.channels.favoriteCount !== undefined ? root.channels.favoriteCount : 0
+                    favoriteCount: root.favoriteCount
+                    recentCount: root.recentCount
                     onSelected: index => {
                         // SidebarEntry::Countries (3) navigates away; the Iced
                         // app leaves the highlight on the previous entry.
                         if (index !== 3)
                             root.activeSidebarIndex = index;
-                        // SidebarEntry::Favorites is index 0.
-                        root.favoritesOnly = index === 0;
+                        // SidebarEntry::Favorites is index 0, Recent is index 1.
+                        root.listMode = index === 0 ? "favorites" : index === 1 ? "recent" : "all";
                         root.sidebarSelected(index);
                     }
                 }
@@ -149,20 +154,65 @@ Item {
                             }
 
                             // ── Category title ──────────────────────────
-                            Text {
+                            RowLayout {
                                 width: parent.width - parent.leftPadding - parent.rightPadding
                                 visible: !root.searching
-                                text: root.favoritesOnly && root.activeCategoryId === "" ? qsTr("Favorites") : root.activeCategoryName
-                                color: Theme.textPrimary
-                                font.pixelSize: Theme.fontSizeXl
-                                font.weight: Font.Bold
-                                elide: Text.ElideRight
+                                spacing: Theme.spacingMd
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.recentOnly && root.activeCategoryId === "" ? qsTr("Recent") : root.favoritesOnly && root.activeCategoryId === "" ? qsTr("Favorites") : root.activeCategoryName
+                                    color: Theme.textPrimary
+                                    font.pixelSize: Theme.fontSizeXl
+                                    font.weight: Font.Bold
+                                    elide: Text.ElideRight
+                                }
+
+                                Rectangle {
+                                    id: clearRecentButton
+                                    visible: root.recentOnly && root.recentCount > 0
+                                    Layout.preferredWidth: clearRecentLabel.implicitWidth + 2 * Theme.spacingLg
+                                    Layout.preferredHeight: clearRecentLabel.implicitHeight + 2 * Theme.spacingSm
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: Theme.radiusSm
+                                    color: clearRecentMouse.containsMouse ? Theme.surfaceHover : Theme.surface
+                                    border.width: 1
+                                    border.color: Theme.borderColor
+
+                                    Text {
+                                        id: clearRecentLabel
+                                        anchors.centerIn: parent
+                                        text: qsTr("Clear")
+                                        color: Theme.textPrimary
+                                        font.pixelSize: Theme.fontSizeMd
+                                    }
+
+                                    MouseArea {
+                                        id: clearRecentMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (root.channels && typeof root.channels.clearRecents === "function")
+                                                root.channels.clearRecents();
+                                        }
+                                    }
+                                }
                             }
 
                             Text {
                                 width: parent.width - parent.leftPadding - parent.rightPadding
                                 visible: root.favoritesOnly && !root.searching && root.favoriteCount === 0
                                 text: qsTr("No favorites yet. Tap the heart on a channel to add it here.")
+                                color: Theme.textSecondary
+                                font.pixelSize: Theme.fontSizeMd
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Text {
+                                width: parent.width - parent.leftPadding - parent.rightPadding
+                                visible: root.recentOnly && !root.searching && root.recentCount === 0
+                                text: qsTr("No recent channels yet. Play a channel to see it here.")
                                 color: Theme.textSecondary
                                 font.pixelSize: Theme.fontSizeMd
                                 wrapMode: Text.WordWrap

@@ -342,8 +342,8 @@ dependencies = [
 
 [[package]]
 name = "core"
-version = "0.6.1"
-source = "git+https://github.com/ebaah46/iptv-core.git?tag=v0.6.1#0dc7d5e5daba6d347ea7ec146360469d22580257"
+version = "0.7.0"
+source = "git+https://github.com/ebaah46/iptv-core.git?tag=v0.7.0#1de33b82bec531312f02fe5a9b554b3868d263de"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1093,8 +1093,8 @@ checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
 
 [[package]]
 name = "iptv-adapter-api"
-version = "0.6.1"
-source = "git+https://github.com/ebaah46/iptv-core.git?tag=v0.6.1#0dc7d5e5daba6d347ea7ec146360469d22580257"
+version = "0.7.0"
+source = "git+https://github.com/ebaah46/iptv-core.git?tag=v0.7.0#1de33b82bec531312f02fe5a9b554b3868d263de"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1108,8 +1108,8 @@ dependencies = [
 
 [[package]]
 name = "iptv-adapter-cache"
-version = "0.6.1"
-source = "git+https://github.com/ebaah46/iptv-core.git?tag=v0.6.1#0dc7d5e5daba6d347ea7ec146360469d22580257"
+version = "0.7.0"
+source = "git+https://github.com/ebaah46/iptv-core.git?tag=v0.7.0#1de33b82bec531312f02fe5a9b554b3868d263de"
 dependencies = [
  "anyhow",
  "core",
@@ -1121,8 +1121,8 @@ dependencies = [
 
 [[package]]
 name = "iptv-adapter-persistence"
-version = "0.6.1"
-source = "git+https://github.com/ebaah46/iptv-core.git?tag=v0.6.1#0dc7d5e5daba6d347ea7ec146360469d22580257"
+version = "0.7.0"
+source = "git+https://github.com/ebaah46/iptv-core.git?tag=v0.7.0#1de33b82bec531312f02fe5a9b554b3868d263de"
 dependencies = [
  "anyhow",
  "core",

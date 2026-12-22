@@ -14,6 +14,8 @@ Rectangle {
     property int activeIndex: 2
     /// Number of favorite channels, shown as a badge on the Favorites row.
     property int favoriteCount: 0
+    /// Number of recent channels, shown as a badge on the Recent row.
+    property int recentCount: 0
 
     signal selected(int index)
 
@@ -58,6 +60,7 @@ Rectangle {
                         required property string modelData
 
                         readonly property bool active: index === root.activeIndex
+                        readonly property int badgeCount: row.index === 0 ? root.favoriteCount : row.index === 1 ? root.recentCount : 0
 
                         width: list.width - list.leftPadding - list.rightPadding
                         height: 36
@@ -74,19 +77,19 @@ Rectangle {
                         }
 
                         Rectangle {
-                            visible: row.index === 0 && root.favoriteCount > 0
+                            visible: row.badgeCount > 0
                             anchors.right: parent.right
                             anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter
-                            width: favoriteCountLabel.implicitWidth + 8
+                            width: badgeCountLabel.implicitWidth + 8
                             height: 18
                             radius: 9
                             color: Theme.accent
 
                             Text {
-                                id: favoriteCountLabel
+                                id: badgeCountLabel
                                 anchors.centerIn: parent
-                                text: root.favoriteCount
+                                text: row.badgeCount
                                 color: Theme.textPrimary
                                 font.pixelSize: Theme.fontSizeSm
                             }

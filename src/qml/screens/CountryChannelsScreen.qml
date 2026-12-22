@@ -28,7 +28,7 @@ Item {
 
     function applyFilters() {
         if (channels && typeof channels.applyFilters === "function")
-            channels.applyFilters("", "", countryCode, "", false);
+            channels.applyFilters("", "", countryCode, "", "all");
     }
 
     function loadMore() {
