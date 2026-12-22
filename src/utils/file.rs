@@ -1,5 +1,5 @@
-use std::path::PathBuf;
 use crate::config::AppConfig;
+use std::path::PathBuf;
 
 /// Returns the application's runtime data directory path.
 ///
