@@ -16,9 +16,6 @@ Rectangle {
     signal clicked(string channelId, string channelName)
     signal favoriteToggled(string channelId)
 
-    readonly property real logoSize: Theme.channelCardHeight * 0.6
-    readonly property real progress: 0.8
-
     // A channel without a logo exposes `undefined` for its logo role. Assigning
     // that to `Image.source` makes QML resolve a bogus "<dir>/undefined" URL,
     // so normalise anything that is not a real string to an empty source.
@@ -42,24 +39,27 @@ Rectangle {
         onClicked: root.clicked(root.channelId, root.channelName)
     }
 
-    Column {
+    ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.spacingMd
         spacing: Theme.spacingSm
 
         Item {
-            width: parent.width
-            height: root.logoSize
+            id: logoArea
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            readonly property real logoSize: Math.min(width, height)
 
             Image {
                 id: logoImage
                 anchors.centerIn: parent
-                width: root.logoSize
-                height: root.logoSize
+                width: logoArea.logoSize
+                height: logoArea.logoSize
                 source: root.resolvedLogoSource
                 asynchronous: true
-                sourceSize.width: root.logoSize
-                sourceSize.height: root.logoSize
+                sourceSize.width: logoArea.logoSize
+                sourceSize.height: logoArea.logoSize
                 fillMode: Image.PreserveAspectFit
                 visible: status === Image.Ready
             }
@@ -68,8 +68,8 @@ Rectangle {
             // tile showing the channel's initial (or a TV glyph when unnamed).
             Rectangle {
                 anchors.centerIn: parent
-                width: root.logoSize
-                height: root.logoSize
+                width: logoArea.logoSize
+                height: logoArea.logoSize
                 radius: Theme.radiusMd
                 color: Theme.surfaceHover
                 border.width: 1
@@ -80,14 +80,14 @@ Rectangle {
                     anchors.centerIn: parent
                     text: root.channelName.length > 0 ? root.channelName.charAt(0).toUpperCase() : "📺"
                     color: Theme.accent
-                    font.pixelSize: Math.round(root.logoSize * 0.4)
+                    font.pixelSize: Math.round(logoArea.logoSize * 0.4)
                     font.weight: Font.Bold
                 }
             }
         }
 
         RowLayout {
-            width: parent.width
+            Layout.fillWidth: true
             spacing: Theme.spacingSm
 
             Text {
@@ -121,14 +121,14 @@ Rectangle {
 
             Item {
                 id: favoriteButton
-                Layout.preferredWidth: 20
-                Layout.preferredHeight: 20
+                Layout.preferredWidth: 24
+                Layout.preferredHeight: 24
                 Layout.alignment: Qt.AlignVCenter
 
                 Icon {
                     anchors.centerIn: parent
-                    width: 20
-                    height: 20
+                    width: 24
+                    height: 24
                     path: root.favorite ? Icons.heart : Icons.heartOutline
                     color: root.favorite ? Theme.accent : Theme.textSecondary
                 }
@@ -138,28 +138,6 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.favoriteToggled(root.channelId)
                 }
-            }
-        }
-
-        Text {
-            width: parent.width
-            text: qsTr("Now Playing…")
-            color: Theme.textSecondary
-            font.pixelSize: Theme.fontSizeMd
-            elide: Text.ElideRight
-        }
-
-        Rectangle {
-            width: parent.width
-            height: 4
-            radius: 2
-            color: Theme.progressBg
-
-            Rectangle {
-                width: parent.width * root.progress
-                height: parent.height
-                radius: 2
-                color: Theme.progressFill
             }
         }
     }

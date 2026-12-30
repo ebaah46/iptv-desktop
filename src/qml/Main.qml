@@ -32,6 +32,13 @@ ApplicationWindow {
     property int playerReturnPage: 1
     property int guideReturnPage: 4
 
+    // Returning from playback may have recorded a new recent channel; refresh
+    // the home list so the Recent view reflects it.
+    onPageChanged: {
+        if (root.page === 1)
+            channelList.refreshRecents();
+    }
+
     ChannelList {
         id: channelList
         onFavoritesChanged: countryChannelList.refreshFavorites()

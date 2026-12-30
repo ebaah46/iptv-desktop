@@ -12,6 +12,10 @@ pub mod channel_list {
     /// Number of channels revealed per page.
     const PAGE_SIZE: usize = 15;
 
+    /// List modes accepted by `apply_filters`.
+    const MODE_FAVORITES: &str = "favorites";
+    const MODE_RECENT: &str = "recent";
+
     /// ChannelList QML element the provides channels available in the system.
     /// The internal channel element used here is ChannelItem.
     /// See ChannelItem for more information on the channel details.
@@ -23,11 +27,13 @@ pub mod channel_list {
         items: Vec<ChannelItem>,
         /// Staging buffer for `reset_unnotified`.
         pending: Vec<ChannelItem>,
-        /// Whether the current filter is restricted to favorites.
-        favorites_only: bool,
+        /// Active list mode: "all", "favorites", or "recent".
+        mode: String,
         /// Number of favorite channels stored by the service.
         favorite_count: i32,
-        /// Last filter arguments, kept so favorites changes can re-apply them.
+        /// Number of recent channels stored by the service.
+        recent_count: i32,
+        /// Last filter arguments, kept so user-list changes can re-apply them.
         last_query: String,
         last_category_id: String,
         last_country_code: String,
@@ -84,6 +90,11 @@ pub mod channel_list {
             Read = favorite_count,
             Notify = favorite_count_changed
         );
+        qproperty!(
+            "recentCount",
+            Read = recent_count,
+            Notify = recent_count_changed
+        );
 
         // Total number of channels matching the current filter.
         pub fn channel_count(&self) -> i32 {
@@ -105,6 +116,19 @@ pub mod channel_list {
             self.favorite_count
         }
 
+        // Number of channels currently stored as recent.
+        pub fn recent_count(&self) -> i32 {
+            self.recent_count
+        }
+
+        fn favorites_only(&self) -> bool {
+            self.mode == MODE_FAVORITES
+        }
+
+        fn recent_only(&self) -> bool {
+            self.mode == MODE_RECENT
+        }
+
         #[qsignal]
         fn channel_count_changed(&mut self);
 
@@ -117,12 +141,16 @@ pub mod channel_list {
         #[qsignal]
         fn favorite_count_changed(&mut self);
 
+        #[qsignal]
+        fn recent_count_changed(&mut self);
+
         /// Emitted after a favorite is added or removed, so other views can
         /// refresh their own heart state.
         #[qsignal]
         fn favorites_changed(&mut self);
 
-        // Empty string = no constraint. QML owns the filter state and passes it in.
+        // Empty strings = no constraint. QML owns the filter state and passes
+        // it in. `mode` is "all", "favorites", or "recent".
         #[qslot]
         fn apply_filters(
             &mut self,
@@ -130,19 +158,26 @@ pub mod channel_list {
             category_id: String,
             country_code: String,
             language_code: String,
-            favorites_only: bool,
+            mode: String,
         ) {
             self.last_query = query.clone();
             self.last_category_id = category_id.clone();
             self.last_country_code = country_code.clone();
             self.last_language_code = language_code.clone();
-            self.favorites_only = favorites_only;
+            self.mode = mode.clone();
+
+            let favorites_only = mode == MODE_FAVORITES;
+            let recent_only = mode == MODE_RECENT;
 
             let catalog = context::get().catalog();
             let favorites = context::get().favorites();
             let favorite_ids = favorites.get_favorite_ids();
             let favorite_set: HashSet<&str> = favorite_ids.iter().map(String::as_str).collect();
             self.favorite_count = favorite_ids.len() as i32;
+
+            let recents = context::get().recents();
+            let recent_ids = recents.get_recent_ids();
+            self.recent_count = recent_ids.len() as i32;
 
             // One pass over the catalog for search + category + country +
             // language. Empty strings are ignored by `CatalogQuery`.
@@ -161,6 +196,12 @@ pub mod channel_list {
                     return;
                 }
                 catalog_query = catalog_query.channels(favorite_ids.clone());
+            } else if recent_only {
+                if recent_ids.is_empty() {
+                    self.clear();
+                    return;
+                }
+                catalog_query = catalog_query.channels(recent_ids.clone());
             }
 
             let mut channels = catalog.query(&catalog_query);
@@ -174,6 +215,19 @@ pub mod channel_list {
                     .collect();
                 channels.sort_by_key(|channel| {
                     favorite_order
+                        .get(channel.id.as_str())
+                        .copied()
+                        .unwrap_or(usize::MAX)
+                });
+            } else if recent_only {
+                // Most recently played channels come first.
+                let recent_order: HashMap<&str, usize> = recent_ids
+                    .iter()
+                    .enumerate()
+                    .map(|(index, id)| (id.as_str(), index))
+                    .collect();
+                channels.sort_by_key(|channel| {
+                    recent_order
                         .get(channel.id.as_str())
                         .copied()
                         .unwrap_or(usize::MAX)
@@ -194,6 +248,7 @@ pub mod channel_list {
             self.loaded_count_changed();
             self.has_more_changed();
             self.favorite_count_changed();
+            self.recent_count_changed();
         }
 
         /// Reveals the next page of the current filter.
@@ -224,7 +279,7 @@ pub mod channel_list {
                     self.favorite_count = favorites.get_favorite_ids().len() as i32;
                     self.favorite_count_changed();
 
-                    if self.favorites_only && !is_favorite {
+                    if self.favorites_only() && !is_favorite {
                         // A channel removed from the favorites view should
                         // disappear immediately.
                         self.remove_channel(&channel_id);
@@ -244,13 +299,13 @@ pub mod channel_list {
         /// heart state updated, which avoids resetting pagination.
         #[qslot]
         fn refresh_favorites(&mut self) {
-            if self.favorites_only {
+            if self.favorites_only() {
                 self.apply_filters(
                     self.last_query.clone(),
                     self.last_category_id.clone(),
                     self.last_country_code.clone(),
                     self.last_language_code.clone(),
-                    true,
+                    self.mode.clone(),
                 );
                 return;
             }
@@ -278,6 +333,40 @@ pub mod channel_list {
             }
         }
 
+        /// Re-reads the recent set after playback recorded a channel.
+        ///
+        /// In recent mode the filter is re-applied so the newly played channel
+        /// appears at the top. Other views only need their recent count
+        /// updated, which avoids resetting pagination.
+        #[qslot]
+        fn refresh_recents(&mut self) {
+            if self.recent_only() {
+                self.apply_filters(
+                    self.last_query.clone(),
+                    self.last_category_id.clone(),
+                    self.last_country_code.clone(),
+                    self.last_language_code.clone(),
+                    self.mode.clone(),
+                );
+                return;
+            }
+
+            let recent_count = context::get().recents().get_recent_ids().len() as i32;
+            if recent_count != self.recent_count {
+                self.recent_count = recent_count;
+                self.recent_count_changed();
+            }
+        }
+
+        /// Clears the persisted recent channels and refreshes the view.
+        #[qslot]
+        fn clear_recents(&mut self) {
+            match context::get().recents().clear() {
+                Ok(()) => self.refresh_recents(),
+                Err(error) => log::error!("Failed to clear recent channels: {error}"),
+            }
+        }
+
         /// Clears the model and refreshes every derived property.
         fn clear(&mut self) {
             self.all_items.clear();
@@ -287,6 +376,7 @@ pub mod channel_list {
             self.loaded_count_changed();
             self.has_more_changed();
             self.favorite_count_changed();
+            self.recent_count_changed();
         }
 
         /// Updates the cached favorite flag for a channel in place.
